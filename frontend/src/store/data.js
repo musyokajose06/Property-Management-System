@@ -41,4 +41,6 @@ export const db = {
   payments:   { getAll: () => get('rl_payments', []),   save: v => set('rl_payments', v) },
   plans:      { getAll: () => get('rl_plans', []),      save: v => set('rl_plans', v) },
   notices:    { getAll: () => get('rl_notices', []),    save: v => set('rl_notices', v) },
+  users:         { getAll: () => get('rl_users', []),           save: v => set('rl_users', v) },
+  leaseRequests: { getAll: () => get('rl_lease_requests', []),  save: v => set('rl_lease_requests', v) },
 }

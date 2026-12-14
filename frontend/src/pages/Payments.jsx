@@ -1,4 +1,4 @@
-import { money } from "../utils/formatters.js";
+import { money, paymentStatus, statusStyle } from "../utils/formatters.js";
 
 export default function Payments({ payments, manager, onPayment }) {
   return (
@@ -28,7 +28,7 @@ export default function Payments({ payments, manager, onPayment }) {
           <span>Status</span>
         </div>
         {payments.map((payment) => {
-          const isPaid = payment.status === "paid";
+          const status = paymentStatus(payment);
           return (
             <div
               key={payment.id}
@@ -54,13 +54,9 @@ export default function Payments({ payments, manager, onPayment }) {
               </strong>
               <button
                 onClick={() => manager && onPayment(payment)}
-                className={`w-fit rounded-full px-[9px] py-[5px] font-mono text-[0.62rem] font-medium capitalize transition-opacity ${
-                  isPaid
-                    ? "bg-[#e6f1e9] text-[#4b765c]"
-                    : "bg-[#fff0de] text-[#af7635]"
-                } ${manager ? "cursor-pointer hover:opacity-75" : "cursor-default"}`}
+                className={`w-fit rounded-full px-[9px] py-[5px] font-mono text-[0.62rem] font-medium capitalize transition-opacity ${statusStyle(status)} ${manager ? "cursor-pointer hover:opacity-75" : "cursor-default"}`}
               >
-                {payment.status}
+                {status}
               </button>
             </div>
           );

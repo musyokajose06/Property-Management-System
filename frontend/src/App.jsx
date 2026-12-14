@@ -48,12 +48,17 @@ function App() {
     payments: db.payments.getAll(),
     plans: db.plans.getAll(),
     notices: db.notices.getAll(),
+    leaseRequests: db.leaseRequests.getAll(),
   };
 
-  const manager = session?.role === "manager" || session?.role === "admin";
+  const admin = session?.role === "admin";
+  const manager = session?.role === "manager" || admin;
   const tenants = manager
     ? data.tenants
     : data.tenants.filter((t) => t.id === session?.tenantId);
+  const managers = admin
+    ? (db.users?.getAll?.() || []).filter((u) => u.role === "manager")
+    : [];
   const payments = manager
     ? data.payments
     : data.payments.filter((p) => p.tenantId === session?.tenantId);
@@ -114,6 +119,60 @@ function App() {
     );
     refresh();
     toast.success("Lease updated");
+  };
+
+  const requestLease = (tenantId, fields) => {
+    db.leaseRequests.save([
+      ...data.leaseRequests,
+      { id: `lr${Date.now()}`, tenantId, fields, status: "pending", date: new Date().toISOString().slice(0, 10) },
+    ]);
+    refresh();
+    toast.success("Lease edit request sent for approval");
+  };
+
+  const approveLease = (req) => {
+    updateLease(req.tenantId, req.fields);
+    db.leaseRequests.save(data.leaseRequests.map((r) => r.id === req.id ? { ...r, status: "approved" } : r));
+    refresh();
+    toast.success("Lease request approved");
+  };
+
+  const rejectLease = (reqId) => {
+    db.leaseRequests.save(data.leaseRequests.map((r) => r.id === reqId ? { ...r, status: "rejected" } : r));
+    refresh();
+    toast.success("Lease request rejected");
+  };
+
+  const addTenant = (e, role) => {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget);
+    const name = form.get("name");
+    const email = form.get("email").toLowerCase();
+    const password = form.get("password");
+    const unit = form.get("unit") || "";
+    const uid = `${role[0]}${name.replace(/\s+/g, "").toLowerCase()}${Date.now()}`;
+    // Save user
+    const users = db.users?.getAll?.() || [];
+    db.users?.save?.([...users, { id: uid, name, email, password, role }]);
+    if (role === "tenant") {
+      db.tenants.save([
+        ...data.tenants,
+        { id: uid, name, email, unit, propertyId: "", leaseStart: "", leaseEnd: "", leaseStatus: "active", leaseApproval: "pending" },
+      ]);
+    }
+    e.currentTarget.reset();
+    refresh();
+    toast.success(`${role.charAt(0).toUpperCase() + role.slice(1)} added`);
+  };
+
+  const replyInquiry = (id, reply) => {
+    db.inquiries.save(
+      data.inquiries.map((i) =>
+        i.id === id ? { ...i, reply, repliedBy: session.name, status: "resolved" } : i
+      )
+    );
+    refresh();
+    toast.success("Reply sent");
   };
 
   const addInquiry = (e) => {
@@ -261,20 +320,42 @@ function App() {
         {/* Page content */}
         <main className="flex-1 overflow-y-auto pb-16 md:pb-0">
           {active === "overview" && (
-            <Overview manager={manager} payments={payments} inquiries={inquiries} plans={data.plans} onNavigate={navigate} onPayment={updatePayment} />
+            <Overview
+              admin={admin}
+              manager={manager}
+              payments={payments}
+              inquiries={inquiries}
+              plans={data.plans}
+              tenants={data.tenants}
+              properties={data.properties}
+              notices={data.notices}
+              onNavigate={navigate}
+              onPayment={updatePayment}
+              tenant={!manager ? data.tenants.find((t) => t.id === session?.tenantId) : null}
+              onLogout={logout}
+            />
           )}
           {active === "properties" && (
             <Properties properties={data.properties} tenants={data.tenants} onAdd={addProperty} />
           )}
-          {active === "tenants" && <Tenants tenants={tenants} manager={manager} />}
+          {active === "tenants" && <Tenants tenants={tenants} managers={managers} manager={manager} admin={admin} onAdd={addTenant} />}
           {active === "payments" && (
             <Payments payments={payments} manager={manager} onPayment={updatePayment} />
           )}
           {active === "leases" && (
-            <Leases tenants={tenants} manager={manager} properties={data.properties} onUpdateLease={updateLease} />
+            <Leases
+              tenants={tenants}
+              manager={manager}
+              properties={data.properties}
+              leaseRequests={data.leaseRequests}
+              onRequestLease={requestLease}
+              onApproveLease={approveLease}
+              onRejectLease={rejectLease}
+              onUpdateLease={updateLease}
+            />
           )}
           {active === "inquiries" && (
-            <Inquiries inquiries={inquiries} manager={manager} onSubmit={addInquiry} />
+            <Inquiries inquiries={inquiries} manager={manager} onSubmit={addInquiry} onReply={replyInquiry} />
           )}
           {active === "notices" && (
             <Notices

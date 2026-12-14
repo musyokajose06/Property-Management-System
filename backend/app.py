@@ -83,17 +83,20 @@ class Payment(db.Model):
 
 class Inquiry(db.Model):
     __tablename__ = "inquiries"
-    id        = db.Column(db.String(64), primary_key=True)
-    tenant_id = db.Column(db.String(64), db.ForeignKey("tenants.id"))
-    subject   = db.Column(db.String(200))
-    message   = db.Column(db.Text)
-    date      = db.Column(db.String(20))
-    status    = db.Column(db.String(20), default="open")
+    id          = db.Column(db.String(64), primary_key=True)
+    tenant_id   = db.Column(db.String(64), db.ForeignKey("tenants.id"))
+    subject     = db.Column(db.String(200))
+    message     = db.Column(db.Text)
+    date        = db.Column(db.String(20))
+    status      = db.Column(db.String(20), default="open")
+    reply       = db.Column(db.Text, nullable=True)
+    replied_by  = db.Column(db.String(150), nullable=True)
 
     def to_dict(self):
         tenant = Tenant.query.get(self.tenant_id)
         return {"id": self.id, "tenantId": self.tenant_id, "tenantName": tenant.name if tenant else "",
-                "subject": self.subject, "message": self.message, "date": self.date, "status": self.status}
+                "subject": self.subject, "message": self.message, "date": self.date, "status": self.status,
+                "reply": self.reply, "repliedBy": self.replied_by}
 
 class Warning(db.Model):
     __tablename__ = "warnings"
@@ -197,6 +200,20 @@ crud_routes("tenants",    Tenant,   "/api/tenants")
 crud_routes("leases",     Lease,    "/api/leases")
 crud_routes("payments",   Payment,  "/api/payments")
 crud_routes("inquiries",  Inquiry,  "/api/inquiries")
+
+@app.route("/api/inquiries/<string:rid>/reply", methods=["POST"])
+@jwt_required()
+def reply_inquiry(rid):
+    inquiry = Inquiry.query.get_or_404(rid)
+    data = request.json or {}
+    user = User.query.get(get_jwt_identity())
+    if not user or user.role not in ("manager", "admin"):
+        return err("Forbidden", 403)
+    inquiry.reply = data.get("reply", "")
+    inquiry.replied_by = user.name
+    inquiry.status = "resolved"
+    db.session.commit()
+    return ok(inquiry.to_dict())
 crud_routes("warnings",   Warning,  "/api/warnings")
 
 # ── Seed ──────────────────────────────────────────────────────────────────────

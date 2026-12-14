@@ -1,4 +1,4 @@
-import { money } from "../utils/formatters.js";
+import { money, paymentStatus, statusStyle } from "../utils/formatters.js";
 
 const borderColors = [
   "border-t-[#4b765c]",
@@ -36,7 +36,7 @@ export function PanelTitle({ title, action, onClick }) {
 }
 
 export function PaymentRow({ payment, manager, onPayment }) {
-  const isPaid = payment.status === "paid";
+  const status = paymentStatus(payment);
   return (
     <div className="flex items-center gap-3 border-t border-[#e5ebe7] py-[14px]">
       <span className="flex h-[29px] w-[29px] flex-shrink-0 items-center justify-center rounded-full bg-[#f6e6cf] font-mono text-[0.68rem] font-medium text-[#4b765c]">
@@ -55,11 +55,9 @@ export function PaymentRow({ payment, manager, onPayment }) {
       </strong>
       <button
         onClick={() => manager && onPayment(payment)}
-        className={`rounded-full px-[9px] py-[5px] font-mono text-[0.62rem] font-medium capitalize ${
-          isPaid ? "bg-[#e6f1e9] text-[#4b765c]" : "bg-[#fff0de] text-[#af7635]"
-        }`}
+        className={`rounded-full px-[9px] py-[5px] font-mono text-[0.62rem] font-medium capitalize transition-opacity ${statusStyle(status)} ${manager ? "cursor-pointer hover:opacity-75" : "cursor-default"}`}
       >
-        {payment.status}
+        {status}
       </button>
     </div>
   );
